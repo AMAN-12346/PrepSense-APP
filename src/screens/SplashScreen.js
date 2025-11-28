@@ -4,286 +4,269 @@ import {
   Text,
   StyleSheet,
   Dimensions,
-  Animated,
   StatusBar,
-  Easing,
   Platform,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import Svg, { Path } from 'react-native-svg';
 
 const { width, height } = Dimensions.get('window');
 
-export default function SplashScreen() {
+export default function SplashScreen({ navigation }) {
   // Animation values
   const logoOpacity = useRef(new Animated.Value(0)).current;
-  const logoScale = useRef(new Animated.Value(0.5)).current;
-  const appNameOpacity = useRef(new Animated.Value(0)).current;
-  const appNameTranslateY = useRef(new Animated.Value(30)).current;
-  const taglineOpacity = useRef(new Animated.Value(0)).current;
-  const progressAnim = useRef(new Animated.Value(0)).current;
-  const glowPulse = useRef(new Animated.Value(0.5)).current;
+  const logoScale = useRef(new Animated.Value(0.8)).current;
+  const titleOpacity = useRef(new Animated.Value(0)).current;
+  const progressWidth = useRef(new Animated.Value(0)).current;
+  const loadingOpacity = useRef(new Animated.Value(0)).current;
+  
+  // Floating icons animations
+  const iconAnims = useRef([
+    { translateY: new Animated.Value(0), opacity: new Animated.Value(0) },
+    { translateY: new Animated.Value(0), opacity: new Animated.Value(0) },
+    { translateY: new Animated.Value(0), opacity: new Animated.Value(0) },
+    { translateY: new Animated.Value(0), opacity: new Animated.Value(0) },
+  ]).current;
+
+  const featureIcons = [
+    { icon: 'psychology', color: '#4A90E2', delay: 0 },
+    { icon: 'quiz', color: '#10B981', delay: 200 },
+    { icon: 'timer', color: '#F59E0B', delay: 400 },
+    { icon: 'school', color: '#EF4444', delay: 600 },
+  ];
 
   useEffect(() => {
-    console.log('🎬 Starting splash animations...');
-    startAnimations();
-  }, []);
+    startAnimationSequence();
+    
+    // Auto navigation after 3 seconds
+    const timer = setTimeout(() => {
+      navigation?.navigate('Welcome');
+    }, 3000);
 
-  const startAnimations = () => {
-    // 1. Logo appears first (0.5s delay)
+    return () => clearTimeout(timer);
+  }, [navigation]);
+
+  const startAnimationSequence = () => {
+    // 1. Logo appears (500ms delay)
     setTimeout(() => {
       Animated.parallel([
         Animated.timing(logoOpacity, {
           toValue: 1,
           duration: 800,
+          easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.spring(logoScale, {
           toValue: 1,
-          tension: 100,
-          friction: 8,
+          tension: 80,
+          friction: 7,
           useNativeDriver: true,
         }),
       ]).start();
     }, 500);
 
-    // 2. App name appears (1s delay)
+    // 2. Title appears (1000ms delay)
     setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(appNameOpacity, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(appNameTranslateY, {
-          toValue: 0,
-          duration: 600,
-          easing: Easing.out(Easing.back(1.1)),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, 1000);
-
-    // 3. Tagline appears (1.5s delay)
-    setTimeout(() => {
-      Animated.timing(taglineOpacity, {
+      Animated.timing(titleOpacity, {
         toValue: 1,
-        duration: 500,
+        duration: 600,
+        easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
-    }, 1500);
+    }, 1000);
 
-    // 4. Progress bar animation (0.5s delay)
+    // 3. Progress bar animation (1200ms delay)
     setTimeout(() => {
-      Animated.timing(progressAnim, {
+      Animated.timing(progressWidth, {
         toValue: 1,
-        duration: 2000,
-        easing: Easing.out(Easing.quad),
+        duration: 1500,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       }).start();
-    }, 500);
+    }, 1200);
 
-    // 5. Glow pulse effect (continuous)
+    // 4. Loading text appears (1400ms delay)
     setTimeout(() => {
-      startGlowPulse();
-    }, 800);
+      Animated.timing(loadingOpacity, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }).start();
+    }, 1400);
+
+    // 5. Floating icons animation (1600ms delay)
+    setTimeout(() => {
+      startFloatingIcons();
+    }, 1600);
   };
 
-  const startGlowPulse = () => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowPulse, {
-          toValue: 1,
-          duration: 1200,
-          easing: Easing.inOut(Easing.sin),
+  const startFloatingIcons = () => {
+    iconAnims.forEach((anim, index) => {
+      setTimeout(() => {
+        // Fade in
+        Animated.timing(anim.opacity, {
+          toValue: 0.8,
+          duration: 400,
           useNativeDriver: true,
-        }),
-        Animated.timing(glowPulse, {
-          toValue: 0.5,
-          duration: 1200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  };
+        }).start();
 
-  const PrepSenseLogo = () => (
-    <Animated.View
-      style={[
-        styles.logoContainer,
-        {
-          opacity: logoOpacity,
-          transform: [{ scale: logoScale }],
-        },
-      ]}
-    >
-      <Svg width={80} height={80} viewBox="0 0 48 48">
-        <Path
-          d="M24 6C14.0589 6 6 14.0589 6 24C6 33.9411 14.0589 42 24 42C33.9411 42 42 33.9411 42 24C42 16.9238 37.6699 10.9142 31.5 8.25"
-          stroke="white"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="3"
-        />
-        <Path
-          d="M24 14V24H32"
-          stroke="white"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="3"
-        />
-      </Svg>
-    </Animated.View>
-  );
+        // Floating motion
+        Animated.loop(
+          Animated.sequence([
+            Animated.timing(anim.translateY, {
+              toValue: -10,
+              duration: 1500,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+            Animated.timing(anim.translateY, {
+              toValue: 0,
+              duration: 1500,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+          ])
+        ).start();
+      }, featureIcons[index].delay);
+    });
+  };
 
   return (
     <View style={styles.container}>
-      <StatusBar 
-        barStyle="light-content" 
-        backgroundColor="transparent" 
-        translucent 
-      />
-      
-      <LinearGradient
-        colors={['#0891b2', '#0e7490', '#065f6b']}
-        style={StyleSheet.absoluteFillObject}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      {/* Floating Feature Icons */}
+      <View style={styles.floatingIconsContainer}>
+        {featureIcons.map((item, index) => (
+          <Animated.View
+            key={index}
+            style={[
+              styles.floatingIcon,
+              {
+                opacity: iconAnims[index].opacity,
+                transform: [{ translateY: iconAnims[index].translateY }],
+              },
+              index === 0 && styles.iconTopLeft,
+              index === 1 && styles.iconTopRight,
+              index === 2 && styles.iconBottomLeft,
+              index === 3 && styles.iconBottomRight,
+            ]}
+          >
+            <MaterialIcons 
+              name={item.icon} 
+              size={24} 
+              color={item.color} 
+            />
+          </Animated.View>
+        ))}
+      </View>
 
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.contentContainer}>
           
-          {/* Logo with Glow Effect */}
+          {/* Logo Section */}
           <View style={styles.logoSection}>
             <Animated.View
               style={[
-                styles.glowContainer,
+                styles.logoContainer,
                 {
-                  opacity: glowPulse.interpolate({
-                    inputRange: [0.5, 1],
-                    outputRange: [0.2, 0.5],
-                  }),
+                  opacity: logoOpacity,
+                  transform: [{ scale: logoScale }],
+                },
+              ]}
+            >
+              <MaterialIcons 
+                name="school" 
+                size={48} 
+                color="#4A90E2" 
+              />
+            </Animated.View>
+
+            {/* App Name */}
+            <Animated.Text
+              style={[
+                styles.mainTitle,
+                {
+                  opacity: titleOpacity,
                   transform: [
                     {
-                      scale: glowPulse.interpolate({
-                        inputRange: [0.5, 1],
-                        outputRange: [1, 1.15],
+                      translateY: titleOpacity.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [20, 0],
                       }),
                     },
                   ],
                 },
               ]}
-            />
-            
-            <PrepSenseLogo />
+            >
+              PrepSense.ai
+            </Animated.Text>
           </View>
 
-          {/* App Name */}
-          <Animated.View
-            style={[
-              styles.appNameContainer,
-              {
-                opacity: appNameOpacity,
-                transform: [{ translateY: appNameTranslateY }],
-              },
-            ]}
-          >
-            <Text style={styles.appName}>PrepSense.ai</Text>
-          </Animated.View>
-
-          {/* Tagline */}
-          <Animated.View
-            style={[
-              styles.taglineContainer,
-              {
-                opacity: taglineOpacity,
-              },
-            ]}
-          >
-            <Text style={styles.tagline}>AI-Powered Exam Preparation</Text>
-            <View style={styles.underline} />
-          </Animated.View>
-
-          {/* Feature Highlights */}
-          <Animated.View
-            style={[
-              styles.featuresContainer,
-              { opacity: taglineOpacity }
-            ]}
-          >
-            <View style={styles.featureRow}>
-              <MaterialIcons name="psychology" size={16} color="rgba(255,255,255,0.8)" />
-              <Text style={styles.featureText}>Smart AI Assessment</Text>
+          {/* Progress Section */}
+          <View style={styles.progressSection}>
+            {/* Progress Bar */}
+            <View style={styles.progressContainer}>
+              <View style={styles.progressTrack}>
+                <Animated.View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: progressWidth.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ['0%', '100%'],
+                      }),
+                    },
+                  ]}
+                />
+              </View>
             </View>
-            <View style={styles.featureRow}>
-              <MaterialIcons name="trending-up" size={16} color="rgba(255,255,255,0.8)" />
-              <Text style={styles.featureText}>Personalized Learning</Text>
-            </View>
-            <View style={styles.featureRow}>
-              <MaterialIcons name="emoji-events" size={16} color="rgba(255,255,255,0.8)" />
-              <Text style={styles.featureText}>Track Your Success</Text>
-            </View>
-          </Animated.View>
-        </View>
 
-        {/* Progress Section */}
-        <View style={styles.progressSection}>
-          <Text style={styles.loadingText}>Preparing your experience...</Text>
-          
-          <View style={styles.progressContainer}>
-            <Animated.View
+            {/* Loading Text */}
+            <Animated.Text
               style={[
-                styles.progressBar,
-                {
-                  width: progressAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['0%', '100%'],
-                  }),
-                },
+                styles.loadingText,
+                { opacity: loadingOpacity },
               ]}
-            />
+            >
+              Loading your learning experience...
+            </Animated.Text>
+
+            {/* Animated Dots */}
+            <View style={styles.dotsContainer}>
+              {[0, 1, 2].map((index) => (
+                <Animated.View
+                  key={index}
+                  style={[
+                    styles.dot,
+                    {
+                      opacity: loadingOpacity,
+                      transform: [
+                        {
+                          scale: loadingOpacity.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.5, 1],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              ))}
+            </View>
           </View>
 
-          {/* Loading Dots */}
-          <View style={styles.dotsContainer}>
-            <Animated.View 
-              style={[
-                styles.dot, 
-                { 
-                  opacity: glowPulse.interpolate({
-                    inputRange: [0.5, 1],
-                    outputRange: [0.3, 1]
-                  })
-                }
-              ]} 
-            />
-            <Animated.View 
-              style={[
-                styles.dot, 
-                { 
-                  opacity: glowPulse.interpolate({
-                    inputRange: [0.5, 1],
-                    outputRange: [0.5, 0.8]
-                  })
-                }
-              ]} 
-            />
-            <Animated.View 
-              style={[
-                styles.dot, 
-                { 
-                  opacity: glowPulse.interpolate({
-                    inputRange: [0.5, 1],
-                    outputRange: [0.8, 0.5]
-                  })
-                }
-              ]} 
-            />
-          </View>
+          {/* Footer */}
+          <Animated.View 
+            style={[
+              styles.footer,
+              { opacity: loadingOpacity }
+            ]}
+          >
+            <Text style={styles.footerText}>AI-Powered Learning Platform</Text>
+          </Animated.View>
         </View>
       </SafeAreaView>
     </View>
@@ -293,7 +276,7 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0891b2',
+    backgroundColor: '#FFFFFF',
   },
   safeArea: {
     flex: 1,
@@ -301,121 +284,119 @@ const styles = StyleSheet.create({
   contentContainer: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 30,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingVertical: 40,
   },
-  logoSection: {
-    position: 'relative',
+
+  // Floating Icons
+  floatingIconsContainer: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    zIndex: 1,
+  },
+  floatingIcon: {
+    position: 'absolute',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F9FAFB',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 40,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-  glowContainer: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  iconTopLeft: {
+    top: '20%',
+    left: '10%',
   },
-  logoContainer: {
-    width: 80,
-    height: 80,
+  iconTopRight: {
+    top: '25%',
+    right: '15%',
+  },
+  iconBottomLeft: {
+    bottom: '30%',
+    left: '15%',
+  },
+  iconBottomRight: {
+    bottom: '25%',
+    right: '10%',
+  },
+  
+  // Logo Section
+  logoSection: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
-  appNameContainer: {
+  logoContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 24,
+    backgroundColor: '#F0F9FF',
     alignItems: 'center',
-    marginBottom: 16,
-  },
-  appName: {
-    fontSize: 38,
-    fontWeight: 'bold',
-    color: 'white',
-    textAlign: 'center',
-    letterSpacing: -1,
-    ...Platform.select({
-      ios: { fontFamily: 'System' },
-      android: { fontFamily: 'Roboto' },
-    }),
-  },
-  taglineContainer: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  tagline: {
-    fontSize: 18,
-    color: 'rgba(255, 255, 255, 0.9)',
-    textAlign: 'center',
-    marginBottom: 12,
-    fontWeight: '500',
-    ...Platform.select({
-      ios: { fontFamily: 'System' },
-      android: { fontFamily: 'Roboto' },
-    }),
-  },
-  underline: {
-    width: 80,
-    height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    borderRadius: 2,
-  },
-  featuresContainer: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  featureText: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '400',
-    ...Platform.select({
-      ios: { fontFamily: 'System' },
-      android: { fontFamily: 'Roboto' },
-    }),
-  },
-  progressSection: {
-    paddingHorizontal: 40,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 60,
-    alignItems: 'center',
-  },
-  loadingText: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 15,
-    textAlign: 'center',
+    justifyContent: 'center',
     marginBottom: 24,
-    fontWeight: '400',
-    ...Platform.select({
-      ios: { fontFamily: 'System' },
-      android: { fontFamily: 'Roboto' },
-    }),
+    borderWidth: 1,
+    borderColor: '#E0F2FE',
+  },
+  mainTitle: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#111827',
+    textAlign: 'center',
+    letterSpacing: -0.5,
+  },
+  
+  // Progress Section
+  progressSection: {
+    alignItems: 'center',
+    gap: 16,
+    zIndex: 2,
   },
   progressContainer: {
-    height: 4,
+    width: width * 0.7,
+    alignItems: 'center',
+  },
+  progressTrack: {
     width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    height: 4,
+    backgroundColor: '#F3F4F6',
     borderRadius: 2,
     overflow: 'hidden',
-    marginBottom: 20,
   },
-  progressBar: {
+  progressFill: {
     height: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: '#4A90E2',
     borderRadius: 2,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+    textAlign: 'center',
   },
   dotsContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: '#4A90E2',
+  },
+
+  // Footer Section
+  footer: {
+    alignItems: 'center',
+    zIndex: 2,
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    textAlign: 'center',
   },
 });

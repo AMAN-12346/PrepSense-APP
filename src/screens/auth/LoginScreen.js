@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,588 +6,500 @@ import {
   TouchableOpacity,
   StyleSheet,
   Dimensions,
-  Animated,
   StatusBar,
+  KeyboardAvoidingView,
+  Platform,
   Alert,
   ActivityIndicator,
-  BackHandler,
+  Image,
+  ScrollView,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Svg, { Path } from 'react-native-svg';
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CommonActions } from '@react-navigation/native';
 import { useAuth } from '../../context/authContext';
+import newWave from '../../assets/images/newWave.png';
+import bottomNewWave from '../../assets/images/newBottomWave.png';
+import Toast from 'react-native-toast-message';
 
 const { width, height } = Dimensions.get('window');
-const API_URL = 'http://192.168.1.94:2000/api';
+const API_URL = 'http://192.168.1.60:2000/api';
 
 export default function LoginScreen({ navigation }) {
-  const { login, completeOnboarding } = useAuth();
-  
-  const [formData, setFormData] = useState({
-    emailOrPhone: '',
-    password: '',
-  });
+  // State Management
+  const [email, setEmail] = useState('aman.singh@moondive.co');
+  const [password, setPassword] = useState('Moondive@1');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(30)).current;
-  const cardAnim = useRef(new Animated.Value(0)).current;
-
+  // Validation regex
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
   const phoneRegex = /^[+]?[\d\s\-().]{10,}$/;
 
-  useEffect(() => {
-    startAnimations();
-
-    // Handle back button on Login screen
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      navigation.navigate('Welcome');
-      return true;
-    });
-
-    return () => backHandler.remove();
-  }, []);
-
-  const startAnimations = () => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 500,
-        useNativeDriver: true,
-      }),
-      Animated.timing(cardAnim, {
-        toValue: 1,
-        duration: 700,
-        useNativeDriver: true,
-      }),
-    ]).start();
+  // Validate Email
+  const validateEmail = (emailValue) => {
+    return emailRegex.test(emailValue) || phoneRegex.test(emailValue);
   };
 
-  const validateField = (field, value) => {
-    const newErrors = { ...errors };
+  // Handle Login
+  const handleLogin = async () => {
+    const newErrors = {};
 
-    switch (field) {
-      case 'emailOrPhone':
-        if (!value.trim()) {
-          newErrors.emailOrPhone = 'Email or phone is required';
-        } else if (!emailRegex.test(value) && !phoneRegex.test(value)) {
-          newErrors.emailOrPhone = 'Please enter a valid email or phone number';
-        } else {
-          delete newErrors.emailOrPhone;
-        }
-        break;
-
-      case 'password':
-        if (!value) {
-          newErrors.password = 'Password is required';
-        } else if (value.length < 6) {
-          newErrors.password = 'Password must be at least 6 characters';
-        } else {
-          delete newErrors.password;
-        }
-        break;
+    if (!email.trim()) {
+      newErrors.email = 'Email or phone is required';
+    } else if (!validateEmail(email)) {
+      newErrors.email = 'Please enter a valid email or phone number';
     }
 
-    setErrors(newErrors);
-  };
+    if (!password) {
+      newErrors.password = 'Password is required';
+    } else if (password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
 
-  const handleInputChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
 
-  const handleInputBlur = (field, value) => {
-    validateField(field, value);
-  };
+      Toast.show({
+        type: 'fancyToast',
+        text1: 'Please fix all errors',
+        position: 'bottom',
+      });
 
-  const handleLogin = async () => {
-    Object.keys(formData).forEach((field) => {
-      validateField(field, formData[field]);
-    });
-
-    const hasErrors = Object.keys(errors).length > 0;
-    const hasEmptyFields = Object.values(formData).some(
-      (value) => !value.trim()
-    );
-
-    if (hasErrors || hasEmptyFields) {
-      Alert.alert(
-        'Login Error',
-        'Please check your credentials and try again.'
-      );
       return;
     }
 
     setLoading(true);
     try {
       const response = await axios.post(`${API_URL}/auth/login`, {
-        emailOrPhone: formData.emailOrPhone.trim(),
-        password: formData.password,
+        emailOrPhone: email.trim(),
+        password: password,
       });
 
       if (response.data.success) {
-        const { accessToken, profile } = response.data.data;
-        
-        // Save token
-        await AsyncStorage.setItem('accessToken', accessToken);
-        
-        // Mark onboarding as completed (since they're logging in)
-        await AsyncStorage.setItem('onboardingCompleted', 'true');
-        
-        // Update auth context
-        await login(profile, accessToken);
-        await completeOnboarding();
+        const userData = response.data.data.user;
+        const token = response.data.data.accessToken;
 
-        // Reset navigation stack and go to Home
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{ name: 'Home' }],
-          })
-        );
-      } else {
-        Alert.alert(
-          'Login Failed',
-          response.data.message || 'Invalid credentials'
-        );
-      }
-    } catch (error) {
-      console.error('Login error:', error);
-      if (error.response && error.response.data) {
-        const backendErrors = error.response.data.errors;
-        if (backendErrors) {
-          setErrors(backendErrors);
-          Alert.alert('Login Failed', Object.values(backendErrors).join('\n'));
-        } else {
-          Alert.alert(
-            'Login Failed',
-            error.response.data.message || 'Something went wrong'
-          );
+        const success = await login(userData, token);
+        if (success) {
+          setErrors({});
+          navigation.navigate('ExamSelection');
+
+          Toast.show({
+            type: 'fancyToast',
+            text1: 'Login Successful',
+            position: 'bottom',
+          });
         }
       } else {
-        Alert.alert(
-          'Network Error',
-          'Please check your connection and try again.'
-        );
+        if (response.data.errors) {
+          setErrors(response.data.errors);
+          const errorMsg = Object.values(response.data.errors).join('\n');
+
+          Toast.show({
+            type: 'fancyToast',
+            text1: errorMsg,
+            position: 'bottom',
+          });
+        } else {
+          Toast.show({
+            type: 'fancyToast',
+            text1: response.data.message || 'Login failed',
+            position: 'bottom',
+          });
+        }
       }
+    } catch (err) {
+      let msg =
+        err.response?.data?.message ||
+        'Something went wrong. Please try again.';
+
+      if (err.response?.status === 400 && err.response.data?.errors) {
+        setErrors(err.response.data.errors);
+        msg = Object.values(err.response.data.errors).join('\n');
+      } else if (err.response?.status === 401) {
+        msg = 'Email / Phone or Password is incorrect';
+      } else if (err.response?.status === 404) {
+        msg = 'User not found. Please register first.';
+      } else if (!err.response) {
+        msg = 'Please check your internet connection';
+      }
+
+      Toast.show({
+        type: 'fancyToast',
+        text1: msg,
+        position: 'bottom',
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const PrepSenseLogo = () => (
-    <View style={styles.logoContainer}>
-      <Svg width={32} height={32} viewBox='0 0 48 48'>
-        <Path
-          d='M24 6C14.0589 6 6 14.0589 6 24C6 33.9411 14.0589 42 24 42C33.9411 42 42 33.9411 42 24C42 16.9238 37.6699 10.9142 31.5 8.25'
-          stroke='#4A90E2'
-          strokeLinecap='round'
-          strokeLinejoin='round'
-          strokeWidth='3'
-        />
-        <Path
-          d='M24 14V24H32'
-          stroke='#50E3C2'
-          strokeLinecap='round'
-          strokeLinejoin='round'
-          strokeWidth='3'
-        />
-      </Svg>
-      <Text style={styles.logoText}>PrepSense.ai</Text>
-    </View>
-  );
+  // Handle Forgot Password
+  const handleForgotPassword = () => {
+    navigation.navigate('ForgotPassword');
+  };
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle='dark-content' backgroundColor='#F7F9FC' />
+      <StatusBar
+        barStyle='light-content'
+        backgroundColor='#16525B'
+        translucent
+      />
 
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAwareScrollView
+      {/* Header Section */}
+      <View style={styles.headerContainer}>
+        <SafeAreaView style={styles.headerSafeArea}>
+          <View style={styles.headerContent}>
+            <View style={styles.headerText}>
+              <Text style={styles.headerTitle}>Login</Text>
+              <Text style={styles.headerSubtitle}>
+                Start your journey towards smarter learning today.
+              </Text>
+            </View>
+          </View>
+        </SafeAreaView>
+
+        {/* Top Wave */}
+        <Image source={newWave} style={styles.topWave} />
+      </View>
+
+      {/* Main Content */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps='handled'
-          enableOnAndroid={true}
-          enableAutomaticScroll={true}
-          extraScrollHeight={20}
         >
-          <View style={styles.content}>
-            <View style={styles.formWrapper}>
-              <Animated.View
+          {/* Form Container */}
+          <View style={styles.formContainer}>
+            {/* Email Input */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Email</Text>
+              <View
                 style={[
-                  styles.header,
-                  {
-                    opacity: fadeAnim,
-                    transform: [{ translateY: slideAnim }],
-                  },
+                  styles.inputContainer,
+                  focusedField === 'email' && styles.focusedContainer,
+                  errors.email && styles.errorContainer,
                 ]}
               >
-                <PrepSenseLogo />
-              </Animated.View>
+                <MaterialIcons
+                  name='email'
+                  size={20}
+                  color='#9CA3AF'
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder='Enter your email or phone'
+                  placeholderTextColor='#AAAAAA'
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType='email-address'
+                  autoCapitalize='none'
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
+                />
+              </View>
+              {errors.email && (
+                <Text style={styles.errorText}>{errors.email}</Text>
+              )}
+            </View>
 
-              <Animated.View
+            {/* Password Input */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Password</Text>
+              <View
                 style={[
-                  styles.card,
-                  {
-                    opacity: cardAnim,
-                    transform: [
-                      {
-                        scale: cardAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0.9, 1],
-                        }),
-                      },
-                    ],
-                  },
+                  styles.inputContainer,
+                  focusedField === 'password' && styles.focusedContainer,
+                  errors.password && styles.errorContainer,
                 ]}
               >
-                <View style={styles.welcomeSection}>
-                  <Text style={styles.welcomeTitle}>Welcome Back!</Text>
-                  <Text style={styles.welcomeSubtitle}>
-                    Login to continue your preparation journey.
-                  </Text>
-                </View>
-
-                <View style={styles.form}>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Email or Phone Number</Text>
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        focusedField === 'emailOrPhone' && styles.focusedContainer,
-                        errors.emailOrPhone && styles.errorContainer,
-                      ]}
-                    >
-                      <MaterialIcons
-                        name='mail'
-                        size={20}
-                        color='#888888'
-                        style={styles.inputIcon}
-                      />
-                      <TextInput
-                        style={styles.textInput}
-                        value={formData.emailOrPhone}
-                        onChangeText={(text) => handleInputChange('emailOrPhone', text)}
-                        onBlur={() => handleInputBlur('emailOrPhone', formData.emailOrPhone)}
-                        onFocus={() => setFocusedField('emailOrPhone')}
-                        placeholder='Enter your email or phone'
-                        placeholderTextColor='#9CA3AF'
-                        keyboardType='email-address'
-                        autoCapitalize='none'
-                        editable={!loading}
-                      />
-                    </View>
-                    {errors.emailOrPhone && (
-                      <Text style={styles.errorText}>{errors.emailOrPhone}</Text>
-                    )}
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Password</Text>
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        focusedField === 'password' && styles.focusedContainer,
-                        errors.password && styles.errorContainer,
-                      ]}
-                    >
-                      <MaterialIcons
-                        name='lock'
-                        size={20}
-                        color='#888888'
-                        style={styles.inputIcon}
-                      />
-                      <TextInput
-                        style={styles.textInput}
-                        value={formData.password}
-                        onChangeText={(text) => handleInputChange('password', text)}
-                        onBlur={() => handleInputBlur('password', formData.password)}
-                        onFocus={() => setFocusedField('password')}
-                        placeholder='Enter your password'
-                        placeholderTextColor='#9CA3AF'
-                        secureTextEntry={!showPassword}
-                        autoCapitalize='none'
-                        editable={!loading}
-                      />
-                      <TouchableOpacity
-                        onPress={() => setShowPassword(!showPassword)}
-                        style={styles.eyeButton}
-                        disabled={loading}
-                      >
-                        <MaterialIcons
-                          name={showPassword ? 'visibility' : 'visibility-off'}
-                          size={20}
-                          color='#888888'
-                        />
-                      </TouchableOpacity>
-                    </View>
-                    {errors.password && (
-                      <Text style={styles.errorText}>{errors.password}</Text>
-                    )}
-                  </View>
-
-                  <View style={styles.formOptions}>
-                    <TouchableOpacity
-                      style={styles.checkboxContainer}
-                      onPress={() => setRememberMe(!rememberMe)}
-                      disabled={loading}
-                    >
-                      <View
-                        style={[
-                          styles.checkbox,
-                          rememberMe && styles.checkedCheckbox,
-                        ]}
-                      >
-                        {rememberMe && (
-                          <MaterialIcons name='check' size={14} color='white' />
-                        )}
-                      </View>
-                      <Text style={styles.checkboxLabel}>Remember Me</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity disabled={loading}>
-                      <Text style={styles.forgotPasswordLink}>
-                        Forgot Password?
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.loginButton,
-                      loading && styles.loginButtonDisabled,
-                    ]}
-                    onPress={handleLogin}
-                    activeOpacity={0.9}
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color='white' size='small' />
-                    ) : (
-                      <Text style={styles.loginButtonText}>Login</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </Animated.View>
-
-              <View style={styles.footer}>
-                <Text style={styles.footerText}>
-                  Don't have an account?{' '}
-                </Text>
+                <MaterialIcons
+                  name='lock-outline'
+                  size={20}
+                  color='#9CA3AF'
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder='Enter your password'
+                  placeholderTextColor='#AAAAAA'
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
+                />
                 <TouchableOpacity
-                  onPress={() => navigation.navigate('Register')}
-                  disabled={loading}
+                  onPress={() => setShowPassword(!showPassword)}
                 >
-                  <Text style={styles.signUpLink}>Sign Up</Text>
+                  <MaterialIcons
+                    name={showPassword ? 'visibility' : 'visibility-off'}
+                    size={20}
+                    color='#9CA3AF'
+                  />
                 </TouchableOpacity>
               </View>
+              {errors.password && (
+                <Text style={styles.errorText}>{errors.password}</Text>
+              )}
+            </View>
+
+            {/* Forgot Password Link */}
+            <TouchableOpacity
+              onPress={handleForgotPassword}
+              style={styles.forgotPasswordContainer}
+            >
+              <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+            </TouchableOpacity>
+
+            {/* Login Button */}
+            <TouchableOpacity
+              style={[
+                styles.loginButton,
+                loading && styles.loginButtonDisabled,
+              ]}
+              onPress={handleLogin}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color='white' size='small' />
+              ) : (
+                <Text style={styles.loginButtonText}>Login</Text>
+              )}
+            </TouchableOpacity>
+
+            {/* Divider */}
+            <View style={styles.dividerContainer}>
+              <View style={styles.divider} />
+              <Text style={styles.dividerText}>OR</Text>
+              <View style={styles.divider} />
+            </View>
+
+            {/* Register Link */}
+            <View style={styles.registerContainer}>
+              <Text style={styles.registerPromptText}>
+                Don't have an account?{' '}
+              </Text>
+              <TouchableOpacity
+                onPress={() => navigation?.navigate('Register')}
+              >
+                <Text style={styles.registerLinkText}>Sign up</Text>
+              </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAwareScrollView>
-      </SafeAreaView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* Bottom Wave */}
+      <Image
+        source={bottomNewWave}
+        style={styles.bottomWave}
+        resizeMode='cover'
+      />
     </View>
   );
 }
 
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F9FC',
+    backgroundColor: '#FFFFFF',
   },
-  safeArea: {
+
+  // Header
+  headerContainer: {
+    height: height * 0.32,
+    position: 'relative',
+  },
+  headerSafeArea: {
+    flex: 1,
+    zIndex: 2,
+  },
+  headerContent: {
+    paddingHorizontal: 20,
+    paddingTop: Dimensions.get('window').height * 0.13,
+  },
+  headerText: {
+    paddingBottom: 20,
+  },
+  headerTitle: {
+    fontSize: 42,
+    fontWeight: '700',
+    color: '#16525B',
+    marginBottom: 8,
+    width: '65%',
+  },
+  headerSubtitle: {
+    fontSize: 18,
+    color: '#9A9A9A',
+    lineHeight: 22,
+    width: '80%',
+  },
+  topWave: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: width,
+    height: 150,
+    zIndex: 1,
+  },
+
+  // Main Content
+  keyboardView: {
+    flex: 1,
+  },
+  scrollView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
   },
-  content: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    minHeight: height * 0.9,
-  },
-  formWrapper: {
-    width: '100%',
-    maxWidth: 400,
-    gap: 16,
-  },
-  header: {
-    alignItems: 'center',
-    paddingBottom: 16,
-  },
-  logoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  logoText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333333',
-  },
-  card: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 32,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(228, 228, 231, 0.3)',
-  },
-  welcomeSection: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  welcomeTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#333333',
-    marginBottom: 8,
-    letterSpacing: -0.5,
-  },
-  welcomeSubtitle: {
-    fontSize: 16,
-    color: '#888888',
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  form: {
-    gap: 16,
+
+  // Form Container
+  formContainer: {
+    borderRadius: 24,
+    padding:
+      Platform.OS === 'ios'
+        ? Dimensions.get('window').height * 0.06
+        : Dimensions.get('window').height * 0.01,
+    paddingHorizontal: 2,
+    zIndex: 10,
+    gap: Platform.OS === 'ios' ? '' : 6,
   },
   inputGroup: {
-    gap: 8,
+    marginBottom: 20,
   },
   inputLabel: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#888888',
-    paddingBottom: 8,
+    color: '#9A9A9A',
+    marginBottom: 8,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E0E0E0',
-    borderRadius: 8,
-    height: 48,
-    paddingHorizontal: 14,
-    backgroundColor: 'transparent',
+    height: 52,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000', // Shadow color
+    shadowOffset: { width: 0, height: 2 }, // Offset for shadow
+    shadowOpacity: 0.1, // Opacity
+    shadowRadius: 3, // Blur radius
+    elevation: 2, // Android shadow
   },
   focusedContainer: {
-    borderColor: '#4A90E2',
-    borderWidth: 2,
-    shadowColor: '#4A90E2',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: '#16525B',
+    backgroundColor: 'white',
   },
   errorContainer: {
-    borderColor: '#FF4444',
-    borderWidth: 2,
+    borderColor: '#EF4444',
+    backgroundColor: '#FEF2F2',
   },
   inputIcon: {
-    marginRight: 12,
+    marginHorizontal: 12,
   },
   textInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: '#333333',
-    paddingVertical: 0,
-    textAlignVertical: 'center',
+    height: '100%',
   },
-  eyeButton: {
-    padding: 4,
-  },
+
+  // Error Text
   errorText: {
     fontSize: 12,
-    color: '#FF4444',
-    marginTop: 4,
+    color: '#EF4444',
+    marginTop: 6,
   },
-  formOptions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
+
+  // Forgot Password
+  forgotPasswordContainer: {
+    alignItems: 'flex-end',
+    marginBottom: 20,
+    marginTop: -10,
   },
-  checkboxContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  forgotPasswordText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#16525B',
   },
-  checkbox: {
-    width: 16,
-    height: 16,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'white',
-  },
-  checkedCheckbox: {
-    backgroundColor: '#4A90E2',
-    borderColor: '#4A90E2',
-  },
-  checkboxLabel: {
-    fontSize: 14,
-    color: '#888888',
-  },
-  forgotPasswordLink: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#4A90E2',
-  },
+
+  // Button
   loginButton: {
-    backgroundColor: '#4A90E2',
-    height: 48,
+    height: 50,
+    backgroundColor: '#16525B',
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
-    shadowColor: '#4A90E2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.39,
-    shadowRadius: 14,
-    elevation: 8,
+    marginBottom: 20,
   },
   loginButtonDisabled: {
-    opacity: 0.6,
+    backgroundColor: '#9CA3AF',
+    opacity: 0.7,
   },
   loginButtonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
     color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
-  footer: {
+
+  // Divider
+  dividerContainer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 16,
+    marginVertical: 24,
   },
-  footerText: {
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E0E0E0',
+  },
+  dividerText: {
+    marginHorizontal: 12,
+    fontSize: 13,
+    color: '#888888',
+    fontWeight: '600',
+  },
+
+  // Register Link
+  registerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  registerPromptText: {
     fontSize: 14,
     color: '#888888',
-    textAlign: 'center',
   },
-  signUpLink: {
+  registerLinkText: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#4A90E2',
+    fontWeight: '600',
+    color: '#16525B',
+  },
+
+  // Bottom Wave
+  bottomWave: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: width * 0.23,
+    height: height * 0.35,
+    zIndex: 5,
   },
 });

@@ -17,9 +17,10 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/authContext';
 import { CommonActions } from '@react-navigation/native';
+import Toast from 'react-native-toast-message';
 
 const { width, height } = Dimensions.get('window');
-const API_URL = 'http://192.168.1.94:2000/api';
+const API_URL = 'http://192.168.1.60:2000/api';
 
 const assessmentQuestions = [
   {
@@ -142,7 +143,6 @@ export default function AIAssessmentScreen({ navigation, route }) {
 
   const handleNext = () => {
     if (!isCurrentQuestionAnswered) {
-      Alert.alert('Answer Required', 'Please select an answer to continue.');
       return;
     }
 
@@ -159,10 +159,12 @@ export default function AIAssessmentScreen({ navigation, route }) {
 
   const handleCompleteAssessment = async () => {
     if (!isComplete) {
-      Alert.alert(
-        'Assessment Incomplete',
-        'Please answer all questions to continue.'
-      );
+      Toast.show({
+        type: 'fancyToast',
+        text1: 'Please complete the assessment',
+        text2: 'Answer all questions to continue.',
+        position: 'bottom',
+      });
       return;
     }
 
@@ -171,10 +173,12 @@ export default function AIAssessmentScreen({ navigation, route }) {
     try {
       const token = await AsyncStorage.getItem('accessToken');
       if (!token) {
-        Alert.alert(
-          'Error',
-          'Authentication token not found. Please login again.'
-        );
+        Toast.show({
+          type: 'fancyToast',
+          text1: 'Session expired',
+          text2: 'Please login again.',
+          position: 'bottom',
+        });
         navigation?.navigate('Login');
         return;
       }
@@ -194,7 +198,6 @@ export default function AIAssessmentScreen({ navigation, route }) {
       );
 
       if (response.data.success) {
-        // Mark onboarding as completed
         await AsyncStorage.setItem('onboardingCompleted', 'true');
         await AsyncStorage.setItem('assessmentCompleted', 'true');
         await AsyncStorage.setItem(
@@ -202,10 +205,8 @@ export default function AIAssessmentScreen({ navigation, route }) {
           JSON.stringify(response.data.data.aiInsights)
         );
 
-        // Update context
         await completeOnboarding();
 
-        // Reset navigation stack to Home
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
@@ -213,23 +214,36 @@ export default function AIAssessmentScreen({ navigation, route }) {
           })
         );
 
-        Alert.alert(
-          'Assessment Complete!',
-          'Your personalized study plan is ready.'
-        );
+        Toast.show({
+          type: 'fancyToast',
+          text1: 'Assessment complete',
+          text2: 'Your personalized study plan is ready.',
+          position: 'bottom',
+        });
       } else {
-        Alert.alert(
-          'Error',
-          response.data.message || 'Failed to submit assessment'
-        );
+        Toast.show({
+          type: 'fancyToast',
+          text1: response.data.message || 'Submission failed',
+          position: 'bottom',
+        });
       }
     } catch (error) {
       console.error('Assessment submission error:', error);
       if (error.response?.status === 401) {
-        Alert.alert('Unauthorized', 'Please login again');
+        Toast.show({
+          type: 'fancyToast',
+          text1: 'Unauthorized',
+          text2: 'Please login again',
+          position: 'bottom',
+        });
         navigation?.navigate('Login');
       } else {
-        Alert.alert('Error', 'Failed to submit assessment. Please try again.');
+        Toast.show({
+          type: 'fancyToast',
+          text1: 'Something went wrong',
+          text2: 'Please try again.',
+          position: 'bottom',
+        });
       }
     } finally {
       setSubmitting(false);
@@ -478,7 +492,7 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: '100%',
-    backgroundColor: '#00A99D',
+    backgroundColor: '#16525B',
     borderRadius: 9999,
   },
   headerSection: {
@@ -489,7 +503,7 @@ const styles = StyleSheet.create({
   mainHeading: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#343A40',
+    color: '#4F7C82',
     letterSpacing: -0.5,
     textAlign: 'center',
     marginBottom: 8,
@@ -504,7 +518,7 @@ const styles = StyleSheet.create({
   divider: {
     width: 60,
     height: 3,
-    backgroundColor: '#00A99D',
+    backgroundColor: '#16525B',
     borderRadius: 2,
     alignSelf: 'center',
   },
@@ -524,7 +538,7 @@ const styles = StyleSheet.create({
   questionNumber: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#00A99D',
+    color: '#4F7C82',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -553,9 +567,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   selectedOptionButton: {
-    borderColor: '#00A99D',
-    backgroundColor: 'rgba(0, 169, 157, 0.05)',
-    shadowColor: '#00A99D',
+    backgroundColor: '#F1F5F4',
+    borderWidth: 1,
+    borderColor: '#4F7C82',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -568,21 +582,21 @@ const styles = StyleSheet.create({
   },
   selectedOptionText: {
     fontWeight: '600',
-    color: '#00A99D',
+    color: '#16525B',
   },
   radioButton: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#D1D5DB',
+    borderColor: '#16525B',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
   selectedRadioButton: {
-    backgroundColor: '#00A99D',
-    borderColor: '#00A99D',
+    backgroundColor: '#16525B',
+    borderColor: '#16525B',
   },
   navigationSection: {
     flexDirection: 'row',
@@ -619,8 +633,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 12,
-    backgroundColor: '#00A99D',
-    shadowColor: '#00A99D',
+    backgroundColor: '#16525B',
+    shadowColor: '#16525B',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -641,14 +655,14 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 24,
     borderRadius: 12,
-    backgroundColor: '#00A99D',
+    backgroundColor: '#16525B',
     shadowColor: '#00A99D',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.3,
     shadowRadius: 16,
   },
   disabledCompleteButton: {
-    backgroundColor: 'rgba(0, 169, 157, 0.5)',
+    backgroundColor: '#16525B',
     shadowOpacity: 0,
   },
   completeButtonText: {
@@ -657,6 +671,6 @@ const styles = StyleSheet.create({
     color: 'white',
   },
   disabledCompleteButtonText: {
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: 'white',
   },
 });

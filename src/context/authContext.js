@@ -11,8 +11,7 @@ export const useAuth = () => {
   }
   return context;
 };
-
-const API_URL = 'http://192.168.1.94:2000/api';
+const API_URL = 'http://192.168.1.60:2000/api';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -28,20 +27,23 @@ export const AuthProvider = ({ children }) => {
     try {
       console.log('🔍 Checking auth state...');
       setLoading(true);
-      
+
       const token = await AsyncStorage.getItem('accessToken');
-      const onboardingCompleted = await AsyncStorage.getItem('onboardingCompleted');
-      
+      console.log('TOKEN:', token);
+      const onboardingCompleted = await AsyncStorage.getItem(
+        'onboardingCompleted'
+      );
+
       console.log('Token found:', token ? 'Yes' : 'No');
       console.log('Onboarding completed:', onboardingCompleted ? 'Yes' : 'No');
-      
+
       if (token) {
         try {
           const response = await axios.get(`${API_URL}/auth/profile`, {
             headers: { Authorization: `Bearer ${token}` },
-            timeout: 5000
+            timeout: 5000,
           });
-          
+
           if (response.data.success) {
             console.log('✅ Token valid, user authenticated');
             setUser(response.data.data);
@@ -54,7 +56,10 @@ export const AuthProvider = ({ children }) => {
         } catch (error) {
           console.log('⚠️ Token verification failed:', error.message);
           // If network error, keep token but mark as not authenticated
-          if (error.code === 'ECONNABORTED' || error.message.includes('Network')) {
+          if (
+            error.code === 'ECONNABORTED' ||
+            error.message.includes('Network')
+          ) {
             console.log('📶 Network issue, keeping local session');
             setIsAuthenticated(false);
           } else {
@@ -73,7 +78,8 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       setHasCompletedOnboarding(false);
     } finally {
-      setLoading(false);
+      setTimeout(() => setLoading(false), 3500); // 3.5 second delay
+      console.log('✅ Auth check completed');
       console.log('✅ Auth check completed');
     }
   };
@@ -106,11 +112,11 @@ export const AuthProvider = ({ children }) => {
     try {
       console.log('🚪 Logging out user...');
       await AsyncStorage.multiRemove([
-        'accessToken', 
-        'refreshToken', 
+        'accessToken',
+        'refreshToken',
         'selectedExams',
         'onboardingCompleted',
-        'assessmentCompleted'
+        'assessmentCompleted',
       ]);
       setUser(null);
       setIsAuthenticated(false);
@@ -132,9 +138,5 @@ export const AuthProvider = ({ children }) => {
     completeOnboarding,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
